@@ -99,9 +99,6 @@
   .why-txt { flex: 1; min-width: 0; }
   .why-det { font-size: 14px; font-weight: 500; }
   .why-sub { font-size: 12px; color: var(--gris); }
-  .why-monto { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .deuda-pancho { color: var(--mostaza); }
-  .deuda-benja { color: var(--azul); }
 
   /* ---------- cuentas del mes ---------- */
   .prog-track { height: 8px; border-radius: 99px; background: var(--borde); overflow: hidden; margin: 8px 0 4px; }
@@ -147,9 +144,12 @@
   .mov .det { font-size: 14px; font-weight: 600; }
   .mov .sub { font-size: 12px; color: var(--gris); }
   .mov .monto { text-align: right; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .mov .estado { font-size: 11.5px; font-weight: 600; text-align: right; }
-  .estado.pend { color: var(--rojo); }
-  .estado.ok { color: var(--verde); }
+  .toggle-saldo {
+    font: inherit; font-size: 11.5px; font-weight: 700; border-radius: 999px; cursor: pointer;
+    padding: 4px 10px; border: 1.5px solid var(--rojo); color: var(--rojo); background: var(--rojo-suave);
+    white-space: nowrap;
+  }
+  .toggle-saldo.ok { border-color: var(--verde); color: var(--verde); background: var(--verde-suave); }
   .tot { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; color: var(--gris); font-weight: 500; }
   .vacio { text-align: center; color: var(--gris); font-size: 14px; padding: 22px 8px; font-weight: 500; }
 
@@ -490,6 +490,14 @@ function deudaDe(e) {
   return e.pago === 'Benja' ? e.monto * (1 - pct) : e.monto * pct;
 }
 
+function toggleSaldado(id) {
+  const e = entradas.find(x => x.id === id);
+  if (!e) return;
+  e.saldado = !e.saldado;
+  e.updatedAt = new Date().toISOString();
+  persistir(); render(); sincronizar(true);
+}
+
 /* =================== navegación =================== */
 function irA(sec) {
   for (const s of ['inicio', 'cuentas', 'gastos', 'analisis', 'ajustes']) {
@@ -540,17 +548,16 @@ function renderPorque() {
   cont.innerHTML = pend.map(e => {
     const c = CATS[e.categoria] || { ico: '❓' };
     const deudor = e.pago === 'Benja' ? 'Pancho' : 'Benja';
-    const clase = deudor === 'Pancho' ? 'deuda-pancho' : 'deuda-benja';
-    return `<div class="why-item" onclick="abrirForm('${e.id}')">
+    return `<div class="why-item">
       <div class="why-ico">${c.ico}</div>
-      <div class="why-txt">
+      <div class="why-txt" onclick="abrirForm('${e.id}')">
         <div class="why-det">${e.detalle}</div>
         <div class="why-sub">${e.fecha ? e.fecha.split('-').reverse().join('/') : 'sin fecha'} · pagó ${e.pago} · total ${clp(e.monto)}</div>
       </div>
-      <div class="why-monto ${clase}">${deudor} debe ${clp(deudaDe(e))}</div>
+      <button class="toggle-saldo" onclick="toggleSaldado('${e.id}')">${deudor} debe ${clp(deudaDe(e))}</button>
     </div>`;
   }).join('') + `<div style="font-size:12px; color:var(--gris); margin-top:8px; font-weight:500">
-    Toca un gasto para editarlo o marcarlo saldado. Una transferencia por el neto y quedan a mano. 💸</div>`;
+    Toca el monto para saldar la deuda, o el detalle para editar el gasto. Una transferencia por el neto y quedan a mano. 💸</div>`;
 }
 
 function renderResumenMes() {
@@ -608,15 +615,20 @@ function renderCuentas() {
           variacion = `<div class="var ${pct > 0 ? 'sube' : 'baja'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}% vs mes pasado</div>`;
         }
       }
+      const deudor = pago.pago === 'Benja' ? 'Pancho' : 'Benja';
+      const saldoBtn = pago.saldado
+        ? `<button class="toggle-saldo ok" onclick="event.stopPropagation(); toggleSaldado('${pago.id}')">✓ saldado</button>`
+        : `<button class="toggle-saldo" onclick="event.stopPropagation(); toggleSaldado('${pago.id}')">${deudor} debe ${clp(deudaDe(pago))}</button>`;
       der = `<div class="monto">${clp(pago.monto)}</div>
-             <div class="est pagada">✓ ${pago.fecha.split('-').reverse().join('/').slice(0,5)} · ${pago.pago}</div>${variacion}`;
+             <div class="est pagada">✓ ${pago.fecha.split('-').reverse().join('/').slice(0,5)} · ${pago.pago}</div>${variacion}
+             <div style="margin-top:5px">${saldoBtn}</div>`;
     } else {
       const esp = esperadoCuenta(c.key, mesCuentas);
       der = `<div class="monto" style="color:var(--gris)">${esp ? '≈ ' + clp(esp.monto) : '$ ?'}</div>
              <div class="est pend">Pendiente</div>
-             <button class="btn-reg" onclick="registrarCuenta('${c.key}')">Registrar pago</button>`;
+             <button class="btn-reg" onclick="event.stopPropagation(); registrarCuenta('${c.key}')">Registrar pago</button>`;
     }
-    return `<div class="cuenta">
+    return `<div class="cuenta"${pago ? ` onclick="abrirForm('${pago.id}')" style="cursor:pointer"` : ''}>
       <div class="ico">${c.ico}</div>
       <div style="flex:1; min-width:0"><div class="nom">${c.nombre}</div><div class="ref">${c.ref}</div></div>
       <div class="der">${der}</div>
@@ -736,15 +748,16 @@ function renderGastos() {
     html = visibles.map(e => {
       const c = CATS[e.categoria] || { ico: '❓', nombre: e.categoria };
       const deudor = e.pago === 'Benja' ? 'Pancho' : 'Benja';
-      const estado = e.saldado ? '<span class="estado ok">✓ saldado</span>'
-                               : `<span class="estado pend">${deudor} debe ${clp(deudaDe(e))}</span>`;
+      const estado = e.saldado
+        ? `<button class="toggle-saldo ok" onclick="event.stopPropagation(); toggleSaldado('${e.id}')">✓ saldado</button>`
+        : `<button class="toggle-saldo" onclick="event.stopPropagation(); toggleSaldado('${e.id}')">${deudor} debe ${clp(deudaDe(e))}</button>`;
       return `<div class="mov" onclick="abrirForm('${e.id}')">
         <div class="ico">${c.ico}</div>
         <div class="info">
           <div class="det">${e.detalle}</div>
           <div class="sub">${e.fecha ? e.fecha.split('-').reverse().join('/') : 'sin fecha'} · pagó ${e.pago}${e.notas ? ' · ' + e.notas : ''}</div>
         </div>
-        <div><div class="monto">${clp(e.monto)}</div><div style="text-align:right">${estado}</div></div>
+        <div><div class="monto">${clp(e.monto)}</div><div style="text-align:right; margin-top:3px">${estado}</div></div>
       </div>`;
     }).join('');
     const porCat = {};
