@@ -262,6 +262,10 @@
       <h2 class="titulo">🧾 El porqué de la deuda</h2>
       <div id="porque"></div>
     </div>
+    <div class="card">
+      <h2 class="titulo">🗂️ Historial reciente</h2>
+      <div id="historial"></div>
+    </div>
     <div class="card" id="resumenMesCard">
       <h2 class="titulo">📆 Este mes en la casa</h2>
       <div id="resumenMes"></div>
@@ -512,6 +516,7 @@ function irA(sec) {
 function render() {
   renderHero();
   renderPorque();
+  renderHistorial();
   renderResumenMes();
   renderCuentas();
   renderGastos();
@@ -558,6 +563,30 @@ function renderPorque() {
     </div>`;
   }).join('') + `<div style="font-size:12px; color:var(--gris); margin-top:8px; font-weight:500">
     Toca el monto para saldar la deuda, o el detalle para editar el gasto. Una transferencia por el neto y quedan a mano. 💸</div>`;
+}
+
+function renderHistorial() {
+  const recientes = vivas()
+    .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
+    .slice(0, 8);
+  const cont = document.getElementById('historial');
+  if (!recientes.length) { cont.innerHTML = '<div class="vacio">Todavía no hay gastos registrados.</div>'; return; }
+  cont.innerHTML = recientes.map(e => {
+    const c = CATS[e.categoria] || { ico: '❓', nombre: e.categoria };
+    const deudor = e.pago === 'Benja' ? 'Pancho' : 'Benja';
+    const estado = e.saldado
+      ? `<button class="toggle-saldo ok" onclick="event.stopPropagation(); toggleSaldado('${e.id}')">✓ saldado</button>`
+      : `<button class="toggle-saldo" onclick="event.stopPropagation(); toggleSaldado('${e.id}')">${deudor} debe ${clp(deudaDe(e))}</button>`;
+    return `<div class="mov" onclick="abrirForm('${e.id}')">
+      <div class="ico">${c.ico}</div>
+      <div class="info">
+        <div class="det">${e.detalle}</div>
+        <div class="sub">${e.fecha ? e.fecha.split('-').reverse().join('/') : 'sin fecha'} · ${c.nombre} · pagó ${e.pago}</div>
+      </div>
+      <div><div class="monto">${clp(e.monto)}</div><div style="text-align:right; margin-top:3px">${estado}</div></div>
+    </div>`;
+  }).join('') + `<div style="font-size:12px; color:var(--gris); margin-top:8px; font-weight:500">
+    Los últimos 8 movimientos, saldados o no. El historial completo está en la pestaña Gastos.</div>`;
 }
 
 function renderResumenMes() {
